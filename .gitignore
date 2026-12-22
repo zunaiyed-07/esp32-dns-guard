@@ -1,0 +1,19 @@
+# Arduino build output
+/build/
+
+# Compiled firmware and intermediate files
+*.bin
+*.elf
+*.map
+*.hex
+*.partitions.bin
+*.bootloader.bin
+compile_commands.json
+
+# Local configuration, logs, and editor state
+config.txt
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+.vscode/
