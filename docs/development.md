@@ -10,13 +10,14 @@ See the root [README](../README.md) for a complete Arduino CLI compile/upload ex
 
 ## Source layout
 
-The project is maintained as one Arduino sketch, `DNS_Guard_SingleFile.ino`. Section markers and `#line` directives identify the amalgamated firmware components. The built-in dashboard is stored as a gzip byte array near the start of the sketch; its ETag must be updated whenever the uncompressed page changes. The setup and login pages are inline HTML strings later in the file.
+The firmware logic is maintained in `DNS_Guard_SingleFile.ino`; section markers and `#line` directives identify its components. Dashboard sources are `data/AdBlocker.htm` and `data/common.js`. Run `powershell -File extras\embed_web.ps1` after editing either file; it regenerates `webPages.h` and updates the sketch to include it before compiling. The setup and login pages are inline HTML strings in the sketch.
 
 Build outputs are generated under `build/` and are intentionally excluded from version control.
 
 ## Recommended validation
 
 1. Never add real Wi-Fi credentials, dashboard passwords, private keys, or local configuration files.
-2. Compile for the ESP32-S3 target and test setup, Wi-Fi recovery, dashboard access, and DNS forwarding on hardware when available.
+2. Run the web asset generator, then compile for the ESP32-S3 target.
+3. Test setup, Wi-Fi recovery, dashboard access, blocklist URL updates, and DNS forwarding on hardware when available.
 
 There is currently no automated hardware test suite. A successful compile does not replace testing on the target board and LAN.

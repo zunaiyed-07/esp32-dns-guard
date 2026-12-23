@@ -15,6 +15,10 @@ The primary list defaults to the StevenBlack hosts list. Additional lists can be
 
 DNS answering is kept separate from background blocklist downloads so the device continues responding while a list is refreshed. During parts of a full rebuild, queries may temporarily be forwarded without block filtering. HTTPS certificate verification depends on successful time synchronization.
 
+Custom domain rules block the exact domain and its subdomains. A custom entry without a dot is treated as a case-insensitive substring keyword instead; for example, `tiktok` matches `tiktok.com`, `www.tiktok.com`, and `tiktokcdn.com`. This broad mode can also block unrelated names containing the keyword. Use a full domain name when only that domain and its subdomains should be blocked.
+
+The runtime blocklist is stored in PSRAM; flash storage is used for an optional snapshot, not as extra live lookup capacity. `maxDomains` reserves one 32-bit pointer per configured entry, so increasing it can reduce the PSRAM left for domain strings. The default 200,000-entry limit is already configurable up to 1,000,000; only raise it if logs report that the domain-count limit was reached. A small remaining-free PSRAM figure can be expected because the firmware allocates the available PSRAM arena to the blocklist.
+
 ## Web interface
 
 The main dashboard HTML and JavaScript are gzip-compressed and embedded in the firmware. The first-boot wizard, login page, and maintenance pages are inline in the sketch. There is no separate web asset upload step.

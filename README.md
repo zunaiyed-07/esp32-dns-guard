@@ -32,6 +32,7 @@ arduino-cli core update-index
 arduino-cli core install esp32:esp32
 
 $FQBN = "esp32:esp32:esp32s3:UploadSpeed=115200,USBMode=hwcdc,CDCOnBoot=cdc,MSCOnBoot=default,DFUOnBoot=default,UploadMode=default,CPUFreq=240,FlashMode=qio,FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,DebugLevel=none,PSRAM=opi,LoopCore=1,EventsCore=1,EraseFlash=all,JTAGAdapter=default,ZigbeeMode=default"
+powershell -ExecutionPolicy Bypass -File extras\embed_web.ps1
 arduino-cli compile --fqbn $FQBN .
 arduino-cli upload --fqbn $FQBN --port COM5 .
 ```

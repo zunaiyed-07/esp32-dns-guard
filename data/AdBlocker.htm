@@ -1,0 +1,2088 @@
+
+<!DOCTYPE html>
+<!--
+  s60sc 2022, 2026
+  with improvements by @mrcodetastic and @PoloB12
+-->
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>DNS Guard</title>
+    <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y="80" font-size="80">⛔</text></svg>'>
+
+    <style>
+      :root {
+        /* Clean light slate palette */
+        --buttonReady: #2563eb;
+        --buttonActive: #1e40af;
+        --buttonHover: #1d4ed8;
+        --buttonText: #ffffff;
+        --buttonLabel: #0f172a;
+        --itemInactive: #cbd5e1;
+        --menuBackground: #ffffff;
+        --inputText: #0f172a;
+        --pageText: #1e293b;
+        --mutedText: #64748b;
+        --inputBackground: #ffffff;
+        --readonlyBackground: #f8fafc;
+        --alertMsg: #dc2626;
+        --itemBorder: #e2e8f0;
+        --pageBackground: #f1f5f9;
+        --headerBar: #0f172a;
+        --sectionBg: #f8fafc;
+        --switchOn: #16a34a;
+        --headingText: #0f172a;
+        --labelText: #334155;
+        --accentText: #1e40af;
+        --rowBorder: #f1f5f9;
+        --inputBorder: #cbd5e1;
+        --thBg: #f1f5f9;
+        --thText: #475569;
+        --badgeBg: #e2e8f0;
+        --okBg: #dcfce7;
+        --okText: #166534;
+        --warnBg: #fef3c7;
+        --warnText: #92400e;
+        --errBg: #fee2e2;
+        --errText: #991b1b;
+        --infoBg: #dbeafe;
+        --infoText: #1e40af;
+
+        /* log colors */
+        --warnColor: #f59e0b;
+        --errColor: #ef4444;
+        --chkColor: #22c55e;
+        --dbgColor: #60a5fa;
+
+        /* element sizes */
+        --bodySize: 0.95rem;
+        --buttonSize: var(--bodySize);
+        --buttonHalf: calc(var(--buttonSize) / 2);
+        --buttonQuart: calc(var(--buttonSize) / 4);
+        --buttonDbl: calc(var(--buttonSize) * 2);
+        --inputSize: 0.9rem;
+        --headingSize: 1.15rem;
+        --subheadingSize: 0.85rem;
+        --footerSize: 0.75rem;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --buttonLabel: #e2e8f0;
+          --itemInactive: #475569;
+          --menuBackground: #1e293b;
+          --inputText: #e2e8f0;
+          --pageText: #e2e8f0;
+          --mutedText: #94a3b8;
+          --inputBackground: #0f172a;
+          --readonlyBackground: #172033;
+          --itemBorder: #334155;
+          --pageBackground: #0f172a;
+          --headerBar: #020617;
+          --sectionBg: #172033;
+          --headingText: #f1f5f9;
+          --labelText: #cbd5e1;
+          --accentText: #93c5fd;
+          --rowBorder: #263449;
+          --inputBorder: #475569;
+          --thBg: #172033;
+          --thText: #94a3b8;
+          --badgeBg: #334155;
+          --okBg: #14532d;
+          --okText: #bbf7d0;
+          --warnBg: #78350f;
+          --warnText: #fde68a;
+          --errBg: #7f1d1d;
+          --errText: #fecaca;
+          --infoBg: #1e3a8a;
+          --infoText: #bfdbfe;
+        }
+      }
+
+      * { box-sizing: border-box; }
+
+      html, body {
+        min-height: 100%;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: var(--pageBackground);
+        color: var(--pageText);
+        font-size: var(--bodySize);
+        line-height: 1.5;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      progress {
+        accent-color: var(--buttonReady);
+        width: calc(var(--buttonSize) * 15);
+      }
+
+      .fixed {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+      }
+
+      /* Top navigation bar */
+      .tab {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem;
+        /* bar spans the window, its content lines up with the centred 1040px page column */
+        padding: 0.65rem max(1.25rem, calc((100% - 1040px) / 2 + 1rem));
+        background: var(--headerBar);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
+      }
+
+      .brand {
+        color: #f8fafc;
+        font-weight: 700;
+        font-size: 1.05rem;
+        margin-right: auto;
+        padding-right: 1rem;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+      }
+
+      .brand-host {
+        color: #94a3b8;
+        font-weight: 500;
+        font-size: 0.85rem;
+        margin-left: 0.5rem;
+        letter-spacing: 0;
+      }
+
+      .tab button {
+        background: transparent;
+        color: #cbd5e1;
+        border: none;
+        outline: none;
+        cursor: pointer;
+        padding: 0.45rem 0.9rem;
+        margin: 0;
+        border-radius: 6px;
+        transition: background 0.2s, color 0.2s;
+        font-size: 0.92rem;
+        font-weight: 600;
+      }
+
+      .tab button:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: #ffffff;
+      }
+
+      .tab button.active {
+        background: var(--buttonReady);
+        color: #ffffff;
+        box-shadow: none;
+      }
+
+      .tab button.disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+
+      /* Main page container */
+      .container {
+        max-width: 1040px;
+        margin: 1.5rem auto 3rem auto;
+        padding: 0 1.25rem;
+      }
+
+      .tabcontent {
+        display: none;
+      }
+
+      /* OTA Upload tab */
+      .ota-title { font-size: 1.15rem; font-weight: 700; color: var(--headingText); margin-bottom: 0.25rem; }
+      #OTAUpload .field-hint { display: block; margin-bottom: 1rem; }
+      .upload-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 1.75rem 1rem;
+        border: 2px dashed var(--inputBorder);
+        border-radius: 8px;
+        background: var(--sectionBg);
+        text-align: center;
+        cursor: pointer;
+        transition: border-color 0.15s, background 0.15s;
+      }
+      .upload-box:hover, .upload-box.drag { border-color: var(--buttonReady); background: var(--infoBg); }
+      .upload-btn {
+        display: inline-block;
+        background: var(--buttonReady);
+        color: var(--buttonText);
+        padding: 0.5rem 1rem;
+        border-radius: 6px;
+        font-size: 0.88rem;
+        font-weight: 600;
+      }
+      .upload-box:hover .upload-btn { background: var(--buttonHover); }
+      .upload-hint { font-size: 0.8rem; color: var(--mutedText); }
+      #otaFile { display: none; }
+      #otaProgress { display: block; width: 100%; height: 10px; margin-top: 1.1rem; }
+      #otaStatus { margin: 0.6rem 0 0.2rem 0; font-weight: 600; color: var(--headingText); min-height: 1.4em; }
+      #otaStatus.ok { color: var(--okText); }
+      #otaStatus.err { color: var(--errText); }
+      #otaBytes {
+        font-size: 0.82rem;
+        color: var(--mutedText);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+        min-height: 1.2em;
+      }
+      .ota-notes { margin: 1rem 0 0 0; padding-left: 1.1rem; font-size: 0.82rem; color: var(--mutedText); }
+
+      .card {
+        background: var(--menuBackground);
+        border: 1px solid var(--itemBorder);
+        border-radius: 10px;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+        padding: 1.25rem;
+        margin-bottom: 1.25rem;
+      }
+
+      .alertMsg {
+        position: fixed;
+        left: 1rem;
+        right: 1rem;
+        bottom: 1.25rem;
+        text-align: center;
+        z-index: 100;
+        pointer-events: none;
+      }
+
+      #alertText:not(:empty) {
+        display: inline-block;
+        max-width: 100%;
+        background: #1e293b;
+        color: #ffffff;
+        padding: 0.6rem 1.15rem;
+        border-radius: 8px;
+        font-size: 0.9rem;
+        font-weight: 500;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+        border-left: 4px solid var(--buttonReady);
+        overflow-wrap: anywhere;
+      }
+
+      .header {
+        font-size: var(--headingSize);
+        font-weight: 700;
+        color: var(--headingText);
+        margin-bottom: 0.25rem;
+      }
+
+      .subheader {
+        font-size: var(--subheadingSize);
+        color: var(--mutedText);
+        margin-bottom: 0.2rem;
+      }
+
+      .grid-cols3 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 0.75rem;
+        align-items: center;
+      }
+
+      .grid-cols4 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+        gap: 0.75rem;
+        align-items: center;
+      }
+
+      .grid-cols3, .grid-cols4 {
+        text-align: center;
+        font-size: var(--inputSize);
+        fill: var(--buttonLabel);
+        dominant-baseline: middle;
+        text-anchor: middle;
+      }
+
+      .cfgTitle {
+        grid-column: 1 / -1;
+        text-align: left;
+        margin-top: 0.75rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--itemBorder);
+      }
+
+      svg {
+        width: 100%;
+        max-width: 160px;
+        height: 36px;
+        display: inline-block;
+        vertical-align: middle;
+      }
+
+      rect {
+        fill: var(--buttonReady);
+        width: 100%;
+        height: 100%;
+        x: 0;
+        y: 0;
+        rx: 6;
+        ry: 6;
+        cursor: pointer;
+        transition: fill 0.15s;
+      }
+
+      .buttonRect:focus {
+        fill: var(--buttonActive);
+        outline: none;
+      }
+
+      rect:hover {
+        fill: var(--buttonHover);
+      }
+
+      text {
+        font-family: inherit;
+        font-size: 0.88rem;
+        font-weight: 600;
+        fill: var(--buttonText);
+        transform: translate(50%, 50%);
+        pointer-events: none;
+      }
+
+      .panel {
+        padding: 0 var(--buttonSize);
+        display: none;
+        background-color: var(--pageBackground);
+        overflow: hidden;
+      }
+
+      button {
+        display: inline-block;
+        margin: var(--buttonQuart);
+        padding: 0.45rem 0.9rem;
+        border: 0;
+        cursor: pointer;
+        color: var(--buttonText);
+        background: var(--buttonReady);
+        border-radius: 6px;
+        font-size: var(--buttonSize);
+        font-weight: 600;
+        outline: 0;
+      }
+
+      button:active {
+        background: var(--buttonActive);
+      }
+
+      button:hover {
+        background: var(--buttonHover);
+      }
+
+      button:disabled {
+        cursor: default;
+        background: var(--itemInactive);
+      }
+
+      .input-group {
+        position: relative;
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 0.75rem;
+      }
+
+      .input-group > label {
+        display: inline-block;
+        min-width: auto;
+        margin: 0;
+      }
+
+      .input-group input, .input-group select {
+        flex-grow: 1;
+      }
+
+      input, select {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+        font-size: var(--inputSize);
+        font-weight: 500;
+        color: var(--inputText);
+        background: var(--inputBackground);
+        border: 1px solid var(--inputBorder);
+        border-radius: 6px;
+        padding: 0.42rem 0.65rem;
+        transition: border-color 0.15s, box-shadow 0.15s;
+      }
+
+      input:focus, select:focus {
+        outline: none;
+        border-color: var(--buttonReady);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+      }
+
+      input.readonly-field {
+        background: var(--readonlyBackground);
+        color: var(--labelText);
+        border-color: var(--itemBorder);
+        font-weight: 600;
+      }
+
+      input[type="text"] {
+        width: 100%;
+      }
+
+      input[type="radio"], input[type="checkbox"], progress {
+        accent-color: var(--buttonReady);
+      }
+
+      input[type="radio"] {
+        width: 1rem;
+        height: 1rem;
+        margin: 0 0.6rem 0 0.25rem;
+        vertical-align: middle;
+      }
+
+      input.configItem[type="number"] {
+        width: 6.5rem;
+        text-align: right;
+      }
+
+      /* Toggle switch */
+      .switch {
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .switch input[type="checkbox"] {
+        display: none;
+      }
+
+      .switch .slider {
+        width: 48px;
+        height: 26px;
+        background: var(--itemInactive);
+        position: relative;
+        display: inline-block;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: background-color 0.25s;
+      }
+
+      .switch input[type="checkbox"]:checked + .slider {
+        background-color: var(--switchOn);
+      }
+
+      .switch .slider::before {
+        content: "";
+        height: 20px;
+        width: 20px;
+        background: #ffffff;
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        border-radius: 50%;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        transition: transform 0.25s;
+      }
+
+      .switch input[type="checkbox"]:checked + .slider::before {
+        transform: translateX(22px);
+      }
+
+      /* Log viewer */
+      .log-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 0.85rem;
+      }
+
+      .log-verbose {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: var(--headingText);
+      }
+
+      .log-verbose > label { cursor: pointer; }
+
+      .log-toolbar .btn-row .action-btn { min-width: 6.5rem; }
+
+      .action-btn.btn-quiet {
+        background: transparent;
+        color: var(--buttonReady);
+        border: 1px solid var(--buttonReady);
+      }
+
+      .action-btn.btn-quiet:hover {
+        background: var(--buttonReady);
+        color: var(--buttonText);
+      }
+
+      #appLog + .field-hint { margin-top: 0.4rem; }
+
+      #appLog {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+        font-size: 0.82rem;
+        line-height: 1.45;
+        height: 55vh;
+        width: 100%;
+        padding: 0.85rem;
+        border: 1px solid #334155;
+        border-radius: 8px;
+        overflow: auto;
+        background: #0f172a;
+        color: #e2e8f0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      /* tables in the log (System info) keep their columns and scroll sideways */
+      #appLog .log-pre {
+        white-space: pre;
+        overflow-wrap: normal;
+        overflow-x: auto;
+        margin: 0.2rem 0;
+        padding: 0.2rem 0.4rem;
+        border-radius: 4px;
+        background: rgba(148, 163, 184, 0.08);
+        scrollbar-width: thin;
+        scrollbar-color: #475569 transparent;
+      }
+
+      .selectField {
+        width: 100%;
+        max-width: 240px;
+        font-family: inherit;
+      }
+
+      /* Config & main tables */
+      .config-group {
+        margin: 0;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        background: var(--menuBackground);
+        border: 1px solid var(--itemBorder);
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+        text-align: left;
+      }
+
+      .config-group th {
+        background: var(--thBg);
+        color: var(--thText);
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        padding: 0.7rem 1rem;
+        border-bottom: 1px solid var(--itemBorder);
+      }
+
+      /* the settings tables use section headers; the generic "Setting Name / Setting Value" row is not needed */
+      #Cfg th { display: none; }
+
+      .config-group td {
+        padding: 0.65rem 1rem;
+        border-bottom: 1px solid var(--rowBorder);
+        vertical-align: middle;
+        font-size: 0.93rem;
+      }
+
+      .config-group tr:last-child td {
+        border-bottom: none;
+      }
+
+      .config-group td:first-child {
+        width: 44%;
+        font-weight: 600;
+        color: var(--labelText);
+      }
+
+      .config-group td:last-child {
+        width: 56%;
+      }
+
+      .config-group td.wide {
+        width: auto;
+      }
+
+      /* label on one line, full-width field below (long URLs) */
+      .config-group tr.stack-label td {
+        width: auto;
+        border-bottom: none;
+        padding-bottom: 0.2rem;
+      }
+
+      .config-group tr.stack-input td {
+        width: auto;
+        padding-top: 0.1rem;
+      }
+
+      .config-group tr.stack-input input {
+        width: 100%;
+        max-width: none;
+      }
+
+      /* Section header rows */
+      .config-group tr.section-header td {
+        background: var(--sectionBg);
+        color: var(--accentText);
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        padding: 0.6rem 1rem;
+        border-top: 2px solid var(--itemBorder);
+        border-bottom: 1px solid var(--itemBorder);
+      }
+
+      .config-group tr:first-child.section-header td {
+        border-top: none;
+      }
+
+      /* Standalone Statistics card */
+      .stats-card {
+        background: var(--menuBackground);
+        border: 1px solid var(--itemBorder);
+        border-radius: 14px;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+        padding: 1rem 1.25rem 1.15rem 1.25rem;
+        margin-bottom: 1.25rem;
+      }
+
+      .stats-title {
+        color: var(--accentText);
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin-bottom: 0.75rem;
+      }
+
+      .bl-status {
+        font-weight: 700;
+        border-radius: 8px;
+        padding: 0.55rem 0.9rem;
+        margin-bottom: 0.9rem;
+        background: var(--infoBg);
+        color: var(--infoText);
+        overflow-wrap: anywhere;
+      }
+
+      .bl-status:empty { display: none; }
+      .bl-status.bl-on { background: var(--okBg); color: var(--okText); }
+      .bl-status.bl-paused { background: var(--warnBg); color: var(--warnText); }
+      .bl-status.bl-off { background: var(--errBg); color: var(--errText); }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.85rem;
+      }
+
+      .stat-box {
+        background: var(--sectionBg);
+        border: 1px solid var(--itemBorder);
+        border-radius: 8px;
+        padding: 0.75rem 1rem;
+      }
+
+      .stat-label {
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--mutedText);
+        margin-bottom: 0.2rem;
+      }
+
+      .stat-note {
+        font-size: 0.75rem;
+        font-weight: 400;
+        color: var(--mutedText);
+      }
+
+      .stat-value {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+        font-size: 1.45rem;
+        font-weight: 700;
+        color: var(--headingText);
+        line-height: 1.2;
+      }
+
+      .client-panel {
+        margin-top: 1rem;
+        padding: 1rem;
+        border: 1px solid var(--itemBorder);
+        border-radius: 12px;
+        background: var(--sectionBg);
+      }
+
+      .client-heading {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 0.75rem;
+      }
+
+      .client-title { color: var(--headingText); font-size: 0.98rem; font-weight: 700; }
+      .client-subtitle { color: var(--mutedText); font-size: 0.78rem; margin-top: 0.15rem; }
+      .client-tools { display: flex; align-items: center; gap: 0.55rem; flex: none; }
+      .client-count { color: var(--mutedText); font-size: 0.78rem; white-space: nowrap; }
+      .client-refresh { margin: 0; padding: 0.38rem 0.7rem; font-size: 0.8rem; }
+      .client-refresh:disabled { opacity: 0.65; }
+      .client-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.65rem; }
+      .client-card { min-width: 0; padding: 0.8rem; border: 1px solid var(--itemBorder); border-radius: 9px; background: var(--menuBackground); }
+      .client-ip { display: block; color: var(--headingText); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.95rem; font-weight: 700; overflow-wrap: anywhere; }
+      .client-label { color: var(--mutedText); font-size: 0.72rem; margin-top: 0.08rem; }
+      .client-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; margin-top: 0.65rem; padding-top: 0.55rem; border-top: 1px solid var(--rowBorder); }
+      .client-metric-value { display: block; color: var(--headingText); font-size: 0.9rem; font-weight: 700; }
+      .client-metric-label { display: block; color: var(--mutedText); font-size: 0.72rem; }
+      .client-empty { grid-column: 1 / -1; padding: 0.8rem; border: 1px dashed var(--inputBorder); border-radius: 8px; color: var(--mutedText); font-size: 0.82rem; text-align: center; }
+
+      .recent-box {
+        margin-top: 0.85rem;
+      }
+
+      .recent-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        max-height: 16rem;
+        overflow: auto;
+        border: 1px solid var(--itemBorder);
+        border-radius: 8px;
+        background: var(--sectionBg);
+      }
+
+      .recent-list li {
+        display: flex;
+        gap: 0.65rem;
+        padding: 0.45rem 0.75rem;
+        border-bottom: 1px solid var(--itemBorder);
+        cursor: pointer;
+        font-size: 0.86rem;
+        overflow-wrap: anywhere;
+      }
+
+      .recent-list li:last-child { border-bottom: none; }
+      .recent-list li:hover, .recent-list li:focus { background: var(--readonlyBackground); outline: none; }
+      .recent-list li.empty { cursor: default; color: var(--mutedText); }
+      .recent-list .rtime { flex: none; color: var(--mutedText); font-family: ui-monospace, Consolas, monospace; }
+
+      .field-hint {
+        display: block;
+        font-size: 0.78rem;
+        font-weight: 400;
+        color: var(--mutedText);
+        margin-top: 0.2rem;
+        line-height: 1.35;
+      }
+
+      .action-btn {
+        margin: 0;
+        padding: 0.5rem 1rem;
+        min-width: 230px;
+        font-size: 0.88rem;
+        font-weight: 600;
+        border-radius: 6px;
+        text-align: center;
+        transition: background 0.15s;
+      }
+
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+      }
+
+      .btn-row .action-btn {
+        min-width: 7.5rem;
+      }
+
+      .btn-row + .field-hint, .btn-row + input {
+        margin-top: 0.45rem;
+      }
+
+      .action-link {
+        display: inline-block;
+        margin-left: 0.65rem;
+        color: var(--buttonReady);
+        font-size: 0.86rem;
+        font-weight: 600;
+        text-decoration: none;
+        vertical-align: middle;
+        white-space: nowrap;
+      }
+
+      .action-link:hover {
+        color: var(--buttonHover);
+        text-decoration: underline;
+      }
+
+      .svgCols {
+        width: 100%;
+        max-width: 160px;
+        height: 36px;
+      }
+
+      .upperText {
+        transform: translate(50%, 30%);
+      }
+
+      .lowerText {
+        transform: translate(50%, 70%);
+      }
+
+      .midText {
+        transform: translate(50%, 50%);
+      }
+
+      .btnText {
+        transform: translate(50%, 50%);
+      }
+
+      .action-feedback {
+        display: inline-block;
+        margin-top: 0.35rem;
+        margin-left: 0.4rem;
+        padding: 0.2rem 0.55rem;
+        border-radius: 5px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        vertical-align: middle;
+        background: var(--badgeBg);
+        color: var(--labelText);
+        overflow-wrap: anywhere;
+      }
+
+      .action-feedback.ok {
+        background: var(--okBg);
+        color: var(--okText);
+      }
+
+      .action-feedback.warn {
+        background: var(--warnBg);
+        color: var(--warnText);
+      }
+
+      .action-feedback.err {
+        background: var(--errBg);
+        color: var(--errText);
+      }
+
+      @media (max-width: 720px) {
+        .container { padding: 0 0.75rem; }
+        .client-panel { padding: 0.8rem; }
+        .client-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+        .client-heading { display: block; }
+        .client-tools { justify-content: space-between; margin-top: 0.55rem; }
+
+        .tab { padding: 0.45rem 0.5rem; gap: 0.25rem; }
+        .brand { width: 100%; margin-bottom: 0.2rem; padding-left: 0.25rem; }
+        /* menu: one row, equal widths */
+        .tab button.tablinks { flex: 1 1 0; min-width: 0; padding: 0.35rem 0.2rem; font-size: 0.8rem; white-space: nowrap; min-height: 36px; }
+        .container { margin-top: 0.75rem; padding: 0 0.5rem; }
+        .card { padding: 0.8rem; margin-bottom: 0.8rem; }
+        .stats-grid { grid-template-columns: 1fr; }
+        .action-btn { width: 100%; min-width: 0; }
+        /* button rows: one line, equal size, same height */
+        .btn-row { flex-wrap: nowrap; gap: 0.35rem; }
+        .btn-row .action-btn, .log-toolbar .btn-row .action-btn { flex: 1 1 0; width: auto; min-width: 0; padding: 0.4rem 0.25rem; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .log-toolbar { gap: 0.55rem; }
+        .log-toolbar .btn-row { width: 100%; }
+        #appLog { font-size: 0.74rem; padding: 0.55rem; height: 60vh; }
+        .config-group table, .config-group tbody, .config-group tr, .config-group td { display: block; width: 100% !important; }
+        .config-group tr:not(.section-header) td { padding: 0.45rem 0.65rem; }
+        .config-group tr:not(.section-header) td:first-child:not(:last-child) { padding-bottom: 0.15rem; border-bottom: none; }
+        button { min-height: 40px; }
+        svg, .svgCols { height: 40px; }
+      }
+    
+      html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+      body {
+        background-image: radial-gradient(ellipse at 12% -12%, rgba(59, 130, 246, 0.10), transparent 34rem);
+        transition: background-color 0.2s ease, color 0.2s ease;
+      }
+      .tab {
+        background: rgba(15, 23, 42, 0.96);
+        backdrop-filter: blur(16px);
+        border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      }
+      .tab button { border-radius: 999px; }
+      .tab button.active { background: linear-gradient(110deg, #2563eb, #0d68d8); }
+      .container { max-width: 1120px; }
+      .card, .stats-card {
+        border-radius: 16px;
+        box-shadow: 0 8px 26px rgba(15, 23, 42, 0.07);
+        transition: box-shadow 0.2s ease, border-color 0.2s ease;
+      }
+      .section-header td { letter-spacing: 0.015em; }
+      button {
+        border-radius: 9px;
+        transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+      }
+      input, select { transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease; }
+      :focus-visible { outline: 3px solid rgba(37, 99, 235, 0.55); outline-offset: 2px; }
+      @media (hover: hover) {
+        button:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 5px 13px rgba(15, 23, 42, 0.16); }
+        .card:hover, .stats-card:hover { box-shadow: 0 12px 32px rgba(15, 23, 42, 0.10); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+      }
+
+      :root {
+        color-scheme: light;
+        --buttonReady: #2563eb;
+        --buttonActive: #1d4ed8;
+        --buttonHover: #1e40af;
+        --buttonText: #ffffff;
+        --buttonLabel: #18243a;
+        --itemInactive: #cbd5e1;
+        --menuBackground: #ffffff;
+        --inputText: #17243b;
+        --pageText: #243248;
+        --mutedText: #718096;
+        --inputBackground: #ffffff;
+        --readonlyBackground: #f3f6fa;
+        --alertMsg: #dc2626;
+        --itemBorder: #e2e8f0;
+        --pageBackground: #f4f7fb;
+        --headerBar: #0c1730;
+        --sectionBg: #f7f9fc;
+        --switchOn: #16a36a;
+        --headingText: #13213a;
+        --labelText: #34445d;
+        --accentText: #2555a4;
+        --rowBorder: #edf1f6;
+        --inputBorder: #d7e0eb;
+        --thBg: #f3f6fa;
+        --thText: #516178;
+        --badgeBg: #edf2f8;
+        --okBg: #e8f7ef;
+        --okText: #147247;
+        --warnBg: #fff5df;
+        --warnText: #8c5a00;
+        --errBg: #fff0ef;
+        --errText: #a8322a;
+        --infoBg: #eaf2ff;
+        --infoText: #2454a0;
+        --bodySize: 0.94rem;
+        --inputSize: 0.9rem;
+        --headingSize: 1.2rem;
+      }
+
+      html { scroll-padding-top: 5.5rem; }
+      body {
+        background: var(--pageBackground);
+        color: var(--pageText);
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.55;
+      }
+      .tab {
+        min-height: 70px;
+        gap: 0.45rem;
+        padding: 0.75rem max(1.25rem, calc((100% - 1200px) / 2));
+        background: var(--headerBar);
+        border-bottom: 1px solid rgba(255,255,255,0.08);
+        box-shadow: 0 8px 26px rgba(8,20,42,0.16);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        color: #f8fbff;
+        font-size: 1.02rem;
+        letter-spacing: -0.02em;
+      }
+      .brand-mark {
+        display: grid;
+        width: 38px;
+        height: 38px;
+        place-items: center;
+        border: 1px solid rgba(255,255,255,0.18);
+        border-radius: 12px;
+        background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+        color: #fff;
+        box-shadow: 0 5px 14px rgba(37,99,235,0.3);
+      }
+      .brand-mark svg { display: block; width: 21px; height: 21px; max-width: none; }
+      .brand-host { margin-left: 0.15rem; color: #a9b8d0; }
+      .tab button.tablinks {
+        min-height: 40px;
+        padding: 0.55rem 0.95rem;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        color: #bdc9dc;
+        font-size: 0.87rem;
+        font-weight: 600;
+      }
+      .tab button.tablinks:hover {
+        background: rgba(255,255,255,0.08);
+        color: #fff;
+        box-shadow: none;
+        transform: none;
+      }
+      .tab button.tablinks.active {
+        border-color: rgba(129,173,255,0.2);
+        background: rgba(47,111,229,0.24);
+        color: #fff;
+        box-shadow: inset 0 0 0 1px rgba(113,163,255,0.08);
+      }
+      .container { max-width: 1248px; margin: 2rem auto 4rem; padding: 0 1.5rem; }
+      .page-heading { margin: 0 0 1.35rem; }
+      .page-heading .eyebrow {
+        margin-bottom: 0.25rem;
+        color: var(--accentText);
+        font-size: 0.72rem;
+        font-weight: 750;
+        letter-spacing: 0.11em;
+        text-transform: uppercase;
+      }
+      .page-heading h1 {
+        margin: 0;
+        color: var(--headingText);
+        font-size: clamp(1.7rem, 3vw, 2.15rem);
+        font-weight: 730;
+        letter-spacing: -0.045em;
+        line-height: 1.2;
+      }
+      .page-heading p { margin: 0.45rem 0 0; color: var(--mutedText); font-size: 0.94rem; }
+      .resource-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; margin-bottom: 1rem; }
+      .resource-card {
+        min-width: 0;
+        padding: 1rem 1.1rem;
+        border: 1px solid var(--itemBorder);
+        border-radius: 14px;
+        background: var(--menuBackground);
+        box-shadow: 0 5px 18px rgba(25,45,77,0.045);
+      }
+      .resource-kicker { color: var(--mutedText); font-size: 0.68rem; font-weight: 750; letter-spacing: 0.1em; text-transform: uppercase; }
+      .resource-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; margin: 0.15rem 0 0.65rem; }
+      .resource-heading h2 { margin: 0; color: var(--headingText); font-size: 1.08rem; letter-spacing: -0.025em; }
+      .resource-value { color: var(--headingText); font-size: 1.18rem; font-weight: 750; letter-spacing: -0.035em; white-space: nowrap; }
+      .resource-line { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 0.55rem; color: var(--mutedText); font-size: 0.74rem; }
+      .resource-line strong { color: var(--labelText); font-weight: 600; text-align: right; }
+      .resource-track { height: 7px; margin-top: 0.35rem; overflow: hidden; border-radius: 99px; background: var(--sectionBg); }
+      .resource-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #60a5fa, #2563eb); transition: width 0.35s ease; }
+      .resource-card:nth-child(2) .resource-track span { background: linear-gradient(90deg, #34d399, #16a36a); }
+      .resource-card:nth-child(3) .resource-track span { background: linear-gradient(90deg, #a78bfa, #6d5bd0); }
+      .resource-note { margin-top: 0.5rem; color: var(--mutedText); font-size: 0.7rem; }
+      .resource-card, .stats-card, .card, table {
+        border: 1px solid var(--itemBorder);
+        border-radius: 16px;
+        background: var(--menuBackground);
+        box-shadow: 0 5px 18px rgba(25,45,77,0.045);
+      }
+      .stats-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(250px, 0.8fr);
+        gap: 0.9rem 1rem;
+        align-items: start;
+        padding: 1.3rem;
+        margin-bottom: 1rem;
+      }
+      .stats-title, .bl-status, .stats-grid { grid-column: 1 / -1; }
+      .stats-title {
+        margin-bottom: 0.8rem;
+        color: var(--headingText);
+        font-size: 1rem;
+        font-weight: 700;
+        letter-spacing: -0.015em;
+        text-transform: none;
+      }
+      .bl-status { border: 1px solid transparent; border-radius: 11px; }
+      .stats-grid { gap: 0.8rem; }
+      .stat-box { padding: 1rem 1.1rem; border-radius: 12px; background: var(--sectionBg); }
+      .stat-label { color: var(--labelText); font-size: 0.84rem; }
+      .stat-note { color: var(--mutedText); }
+      .stat-value { margin-top: 0.15rem; color: var(--headingText); font-size: 1.8rem; letter-spacing: -0.04em; }
+      .client-panel { margin-top: 0; padding: 1rem; border-radius: 13px; background: var(--sectionBg); }
+      .client-title { font-size: 0.95rem; }
+      .recent-box { min-width: 0; margin-top: 0; padding: 1rem; border: 1px solid var(--itemBorder); border-radius: 13px; background: var(--sectionBg); }
+      .recent-list { margin-top: 0.45rem; border-radius: 10px; background: var(--sectionBg); }
+      .dashboard-controls { display: grid; gap: 1rem; }
+      .control-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 1rem; align-items: start; }
+      #Main012 table { margin-top: 0; }
+      .domain-controls { width: 100%; }
+      table { overflow: hidden; box-shadow: 0 5px 18px rgba(25,45,77,0.045); }
+      .config-group td { padding: 0.85rem 1rem; }
+      .config-group tr.section-header td {
+        padding: 0.9rem 1rem 0.7rem;
+        border-top: 1px solid var(--itemBorder);
+        background: var(--menuBackground);
+        color: var(--headingText);
+        font-size: 0.98rem;
+        font-weight: 700;
+        letter-spacing: -0.015em;
+        text-transform: none;
+      }
+      .config-group tr:first-child.section-header td { border-top: 0; }
+      .field-hint { font-size: 0.8rem; line-height: 1.45; }
+      .action-btn, button { border-radius: 9px; }
+      .action-btn { min-height: 40px; padding: 0.55rem 0.95rem; }
+      .action-btn.btn-quiet { border-color: var(--inputBorder); color: var(--labelText); }
+      .action-btn.btn-quiet:hover { border-color: var(--buttonReady); color: var(--buttonText); }
+      input, select {
+        min-height: 42px;
+        border-radius: 9px;
+        font-family: inherit;
+        font-weight: 450;
+      }
+      input.configItem[type="text"], input[type="text"] { font-family: inherit; }
+      input#fileURLn, input#fileURLc, #loadProg, #pauseLeft {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+      .card { padding: 1.35rem; }
+      .header, .ota-title { color: var(--headingText); font-size: 1.25rem; letter-spacing: -0.025em; }
+      .cfgTitle { margin-top: 1.3rem; }
+      #appLog { border: 1px solid #263957; border-radius: 12px; }
+      #ethernet { display: none !important; }
+      :focus-visible { outline: 3px solid rgba(59,130,246,0.5); outline-offset: 2px; }
+      @media (hover: hover) {
+        .card:hover, .stats-card:hover, table:hover { box-shadow: 0 8px 24px rgba(25,45,77,0.075); }
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --buttonReady: #4b8af5;
+          --buttonActive: #3475e8;
+          --buttonHover: #6099ff;
+          --buttonLabel: #e5edf8;
+          --itemInactive: #475569;
+          --menuBackground: #141f31;
+          --inputText: #e6edf7;
+          --pageText: #dbe5f2;
+          --mutedText: #9aaac0;
+          --inputBackground: #101a2a;
+          --readonlyBackground: #1a273b;
+          --itemBorder: #2a3a51;
+          --pageBackground: #0d1523;
+          --headerBar: #090f1c;
+          --sectionBg: #101a2a;
+          --headingText: #f0f5fc;
+          --labelText: #d2deed;
+          --accentText: #9bbdff;
+          --rowBorder: #223147;
+          --inputBorder: #34465f;
+          --thBg: #17243a;
+          --thText: #a8b8ce;
+          --badgeBg: #25344a;
+          --okBg: #15382c;
+          --okText: #a6e2c3;
+          --warnBg: #3a2c15;
+          --warnText: #f2ce83;
+          --errBg: #3b2023;
+          --errText: #ffb4ad;
+          --infoBg: #1a2e4c;
+          --infoText: #b6d0ff;
+        }
+        body { background-image: radial-gradient(ellipse at 12% -12%, rgba(59,130,246,0.08), transparent 34rem); }
+        .tab { border-bottom-color: rgba(255,255,255,0.07); }
+        .resource-card, .stats-card, .card, table { box-shadow: 0 6px 22px rgba(0,0,0,0.15); }
+        .config-group tr.section-header td { background: var(--menuBackground); }
+        .action-btn.btn-quiet { border-color: var(--inputBorder); color: var(--labelText); }
+        #appLog { background: #080e18; }
+      }
+      @media (max-width: 720px) {
+        .tab { padding: 0.65rem 0.75rem; gap: 0.25rem; }
+        .brand { width: 100%; margin: 0 0 0.25rem; padding: 0; }
+        .tab button.tablinks { flex: 1 1 0; min-width: 0; padding: 0.5rem 0.3rem; font-size: 0.78rem; }
+        .container { margin: 1.25rem auto 2.5rem; padding: 0 0.85rem; }
+        .resource-grid { grid-template-columns: 1fr; }
+        .resource-card { padding: 0.95rem 1rem; }
+        .stats-card { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+        .stats-title, .bl-status, .stats-grid { grid-column: 1; }
+        .stats-grid { grid-template-columns: 1fr 1fr; }
+        .control-grid { grid-template-columns: 1fr; }
+        .recent-box { padding: 0.8rem; }
+        .stats-card, .card { padding: 1rem; }
+        .config-group table, .config-group tbody, .config-group tr, .config-group td { display: block; width: 100% !important; }
+        .config-group tr:not(.section-header) td { padding: 0.55rem 0.85rem; }
+        .config-group tr:not(.section-header) td:first-child:not(:last-child) { padding-bottom: 0.15rem; border-bottom: 0; }
+        .btn-row { flex-wrap: wrap; }
+        .btn-row .action-btn, .log-toolbar .btn-row .action-btn { flex: 1 1 auto; width: auto; min-width: 5.5rem; padding: 0.5rem 0.65rem; font-size: 0.82rem; }
+      }
+      @media (max-width: 420px) {
+        .stats-grid { grid-template-columns: 1fr; }
+        .client-tools { gap: 0.35rem; }
+        .client-refresh { padding: 0.4rem 0.55rem; }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="tab fixed">
+      <span class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2.7 19 5.6v5.3c0 4.5-2.8 8-7 10.4-4.2-2.4-7-5.9-7-10.4V5.6l7-2.9Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.8 11.9 2.1 2.1 4.4-4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>DNS Guard<span class="brand-host" id="devHost"></span></span>
+      <button class="tablinks active" name="AdBlocker" id="mainTab">Dashboard</button>
+      <button class="tablinks" name="ShowLog">Activity</button>
+      <button class="tablinks" name="EditConfig">Settings</button>
+      <button class="tablinks" name="OTAUpload" id="otaBtn">Firmware</button>
+    </div>
+
+    <div class="container">
+      <div id="AdBlocker" class="tabcontent" style="display:block">
+        <header class="page-heading">
+          <div class="eyebrow">NETWORK OVERVIEW</div>
+          <h1>DNS protection</h1>
+          <p>Monitor activity and manage how devices on your network resolve domains.</p>
+        </header>
+        <section class="resource-grid" aria-label="Live ESP resource usage">
+          <article class="resource-card">
+            <div class="resource-kicker">Memory</div>
+            <div class="resource-heading"><h2>RAM</h2></div>
+            <div class="resource-line"><span>Internal</span><strong id="heapDetail">Waiting for device data</strong></div>
+            <div class="resource-track" id="heapTrack" role="progressbar" aria-label="Internal RAM usage" aria-valuemin="0" aria-valuemax="100"><span id="heapBar"></span></div>
+            <div class="resource-line"><span>PSRAM</span><strong id="psramDetail">Waiting for device data</strong></div>
+            <div class="resource-track" id="psramTrack" role="progressbar" aria-label="PSRAM usage" aria-valuemin="0" aria-valuemax="100"><span id="psramBar"></span></div>
+          </article>
+          <article class="resource-card">
+            <div class="resource-kicker">Processor</div>
+            <div class="resource-heading"><h2>CPU usage</h2><strong class="resource-value" id="cpuValue">Sampling…</strong></div>
+            <div class="resource-note">Average across cores · refreshes every 5 seconds</div>
+            <div class="resource-track" id="cpuTrack" role="progressbar" aria-label="CPU usage" aria-valuemin="0" aria-valuemax="100"><span id="cpuBar"></span></div>
+          </article>
+          <article class="resource-card">
+            <div class="resource-kicker">Flash filesystem</div>
+            <div class="resource-heading"><h2>Storage</h2><strong class="resource-value" id="storagePercent">Loading</strong></div>
+            <div class="resource-line"><span>Used / total</span><strong id="storageDetail">Waiting for device data</strong></div>
+            <div class="resource-track" id="storageTrack" role="progressbar" aria-label="Storage usage" aria-valuemin="0" aria-valuemax="100"><span id="storageBar"></span></div>
+          </article>
+        </section>
+        <div class="config-group" id="Main012">
+          <div class="stats-card">
+            <div id="blStatus" class="displayonly bl-status"></div>
+            <div class="stats-title">DNS activity</div>
+            <div class="stats-grid">
+              <div class="stat-box">
+                <div class="stat-label">Allowed queries <span class="stat-note">since restart</span></div>
+                <div id="allowCnt" class="displayonly stat-value">0</div>
+                <div id="upTime" class="stat-note"></div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label">Blocked queries <span class="stat-note">since restart</span></div>
+                <div id="blockCnt" class="displayonly stat-value">0</div>
+                <div id="blockPct" class="stat-note"></div>
+              </div>
+            </div>
+            <section class="client-panel" aria-labelledby="clientTitle">
+              <div class="client-heading">
+                <div>
+                  <div class="client-title" id="clientTitle">Recent DNS clients</div>
+                  <div class="client-subtitle">Devices seen in the last 5 minutes</div>
+                </div>
+                <div class="client-tools">
+                  <span class="client-count" id="clientCount" aria-live="polite">Loading</span>
+                  <button type="button" class="client-refresh" id="refreshClients" value="1">Refresh</button>
+                </div>
+              </div>
+              <div id="clientList" class="client-grid">
+                <div class="client-empty">Waiting for DNS client activity</div>
+              </div>
+            </section>
+            <div class="recent-box">
+              <div class="stat-label">Recently blocked <span class="stat-note">Select a domain to review it</span></div>
+              <ul id="recentList" class="recent-list"><li class="empty">Nothing blocked yet</li></ul>
+            </div>
+          </div>
+          <div class="dashboard-controls">
+            <table class="domain-controls">
+              <tr class="section-header"><td colspan="2">Domain controls</td></tr>
+              <tr class="stack-label">
+                <td colspan="2">
+                  Check or update a domain
+                  <span class="field-hint">Check its status, block it, or allow it.</span>
+                </td>
+              </tr>
+              <tr class="stack-input">
+                <td colspan="2"><input type="text" class="configItem nochange" id="fileURLn" placeholder="example.com" value="" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></td>
+              </tr>
+              <tr>
+                <td colspan="2" class="wide">
+                  <div class="btn-row">
+                    <button type="button" class="action-btn" id="wLoad" value="1">Check</button>
+                    <button type="button" class="action-btn" id="uLoad" value="1">Block</button>
+                    <button type="button" class="action-btn" id="vLoad" value="1">Allow</button>
+                  </div>
+                </td>
+              </tr>
+            </table>
+            <div class="control-grid">
+              <table>
+                <tr class="section-header"><td colspan="2">Blocklists</td></tr>
+                <tr class="stack-label">
+                  <td colspan="2">Current blocklist URL <span class="field-hint">Edit this URL, then press Reload lists to switch sources.</span></td>
+                </tr>
+                <tr class="stack-input">
+                  <td colspan="2"><input type="text" class="list-url-input" id="fileURLc" value="" maxlength="127" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"></td>
+                </tr>
+                <tr>
+                  <td>Download progress</td>
+                  <td><input type="text" class="configItem readonly-field" id="loadProg" value="" readonly></td>
+                </tr>
+                <tr>
+                  <td colspan="2" class="wide">
+                    <div class="btn-row">
+                      <button type="button" class="action-btn" id="zLoad" value="1">Reload lists</button>
+                      <button type="button" class="action-btn" id="xStop" value="1" disabled>Stop download</button>
+                    </div>
+                    <span class="field-hint">Filtering may pause briefly while lists reload.</span>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    Custom rules
+                    <span class="field-hint">Saved block and allow rules.</span>
+                  </td>
+                  <td>
+                    <button type="button" class="action-btn" id="zzCustom" value="1">Clear rules</button>
+                    <a class="action-link" href="/web?custom.txt" target="_blank" rel="noopener">View rules &#8599;</a>
+                  </td>
+                </tr>
+              </table>
+              <table>
+                <tr class="section-header"><td colspan="2">Protection</td></tr>
+                <tr>
+                  <td>
+                    DNS filtering
+                    <span class="field-hint">Turn off to forward queries without blocking.</span>
+                  </td>
+                  <td>
+                    <div class="switch">
+                      <input type="checkbox" class="configItem" id="zzzAdblockOn" value="0">
+                      <label class="slider" for="zzzAdblockOn"></label>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    Pause filtering
+                    <span class="field-hint">Filtering resumes automatically when the timer ends.</span>
+                  </td>
+                  <td>
+                    <div class="btn-row">
+                      <button type="button" class="action-btn" id="pause5" value="1">5 min</button>
+                      <button type="button" class="action-btn" id="pause30" value="1">30 min</button>
+                      <button type="button" class="action-btn" id="pause120" value="1">2 hours</button>
+                      <button type="button" class="action-btn" id="pause0" value="1">Resume</button>
+                    </div>
+                    <input type="text" class="configItem readonly-field" id="pauseLeft" value="" readonly>
+                  </td>
+                </tr>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="ShowLog" class="tabcontent">
+        <div class="card">
+          <div class="log-toolbar">
+            <div class="log-verbose" id="dbg-group">
+              <div class="switch">
+                <input id="dbgVerbose" type="checkbox">
+                <label title="Outputs additional information to log, e.g. every DNS query" class="slider" for="dbgVerbose"></label>
+              </div>
+              <label for="dbgVerbose" title="Outputs additional information to log, e.g. every DNS query">Verbose logging</label>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="action-btn" id="refreshLog" value="1" title="Reload the log from the device">Refresh</button>
+              <button type="button" class="action-btn" id="showsys" value="1" title="Add memory, storage and DNS statistics to the log">System info</button>
+              <button type="button" class="action-btn btn-quiet" id="clearLog" value="1" title="Delete all log entries">Clear log</button>
+            </div>
+          </div>
+          <div id="appLog"></div>
+          <div class="field-hint">New lines appear live while this tab is open.</div>
+        </div>
+      </div>
+
+      <div id="EditConfig" class="tabcontent">
+        <div class="card">
+          <div class="header">Device maintenance</div>
+          <div class="subheader" style="margin-bottom: 0.75rem;">Reboot the device or clear stored data.</div>
+          <div class="btn-row">
+            <button type="button" class="action-btn" id="reset" value="1">Reboot device</button>
+            <button type="button" class="action-btn btn-quiet" id="deldata" value="1">Reset data files</button>
+            <button type="button" class="action-btn btn-quiet" id="clear" value="1">Clear settings</button>
+          </div>
+          <div class="cfgTitle">
+            <div class="header">Configuration</div>
+            <div class="subheader" style="margin-bottom: 0.75rem;">Choose a category. Save changes to keep them after restart.</div>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="action-btn" id="wifi" value="1">Network</button>
+            <button type="button" class="action-btn" id="settings" value="1">Device</button>
+            <button type="button" class="action-btn" id="ethernet" value="1" hidden>Ethernet</button>
+            <button type="button" class="action-btn" id="save" value="1">Save settings</button>
+          </div>
+        </div>
+        <div class="config-group" id="Cfg"></div>
+      </div>
+
+      <div id="OTAUpload" class="tabcontent">
+        <div class="card">
+          <div class="ota-title">Firmware and files</div>
+          <div class="field-hint">Install firmware or upload a device data file.</div>
+          <label class="upload-box" for="otaFile" id="otaDrop">
+            <span class="upload-btn">Choose file</span>
+            <span class="upload-hint">or drop it here &ndash; the upload starts as soon as a file is selected</span>
+            <input type="file" id="otaFile" accept=".bin,.pem,.txt">
+          </label>
+          <progress id="otaProgress" value="0" max="100"></progress>
+          <div id="otaStatus"></div>
+          <div id="otaBytes"></div>
+          <ul class="ota-notes">
+            <li>Firmware: the device restarts after the upload, DNS is back within a few seconds and this page reloads itself.</li>
+            <li>Other files are stored in /data on the device.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="alertMsg">
+      <span id="alertText"></span>
+    </div>
+
+    <script>
+      'use strict'
+
+      // every request carries a header that a cross-site page cannot add without a
+      // CORS preflight, so the device can reject CSRF requests (appSpecificRequestCheck). Set here,
+      // before common.js loads, as it applies to this app only.
+      const nativeFetch = window.fetch.bind(window);
+      window.fetch = (url, opts = {}) => {
+        opts.headers = new Headers(opts.headers || {});
+        opts.headers.set('X-AdBlocker', '1');
+        return nativeFetch(url, opts);
+      };
+
+      let refreshInterval = 5000;
+      let appClock = Math.ceil(Date.now() / 1000);
+
+      // Edit Config: display order per config group (keys not listed follow in their usual order)
+      // Edit Config settings shown as label line + full width field line
+      const stackedKeys = ['fileURL2', 'fileURL3'];
+
+      const tableOrder = {
+        '0': ['ST_SSID', 'ST_Pass', 'ST_ip', 'ST_gw', 'ST_sn', 'ST_ns1', 'ST_ns2',
+              'AP_SSID', 'AP_Pass', 'AP_ip', 'AP_gw', 'AP_sn', 'allowAP',
+              'Auth_Name', 'Auth_Pass', 'hostName', 'wifiTimeoutSecs', 'wifiPower', 'usePing', 'useSecure'],
+        '1': ['fileURL2', 'fileURL3', 'alarmHour', 'useSnap', 'maxDomains', 'minMemory', 'maxDomLen',
+              'rebindOn', 'rebindOk', 'timezone', 'formatIfMountFailed',
+              'lampPin', 'lampType', 'lampActiveHi', 'lampLevel'],
+        '3': []
+      };
+
+      // Section headers inserted above these keys in the Edit Config tables
+      const tableSections = {
+        ST_SSID: 'Wi-Fi network',
+        ST_ip: 'IP address & upstream DNS',
+        AP_SSID: 'Hotspot (fallback access point)',
+        Auth_Name: 'Web page access',
+        hostName: 'Connection',
+        fileURL2: 'Blocklist',
+        maxDomains: 'Memory',
+        rebindOn: 'DNS rebinding protection',
+        timezone: 'System',
+        lampPin: 'Status LED',      };
+
+      function feedbackState(key, msg) {
+        // colour of an action result badge
+        const m = String(msg).toLowerCase();
+        if (key == 'wLoad' && / is in blocklist/.test(m)) return 'warn';
+        if (key == 'wLoad' && / not in blocklist/.test(m)) return 'ok';
+        if (/duplicate|in progress|stopped|no blocklist download|not in blocklist|try again/.test(m)) return 'warn';
+        if (/not |no domain|failed|too long|must |invalid|error/.test(m)) return 'err';
+        return 'ok';
+      }
+
+      function badgeText(key, msg) {
+        // short wording for the domain check result
+        const m = String(msg).match(/domain name (\S+) (is|not) in blocklist/i);
+        if (key == 'wLoad' && m) return (m[2].toUpperCase() == 'IS' ? 'Blocked: ' : 'Not blocked: ') + m[1];
+        return msg;
+      }
+
+      function setActionFeedback(key, msg, state = '') {
+        // result badge next to the buttons of a row, one per table cell with its own timer
+        const textEl = key ? document.getElementById(key) : null;
+        const cell = textEl ? textEl.closest('td') : null;
+        if (!cell) return;
+        let badge = cell.querySelector('.action-feedback');
+        if (!badge) {
+          badge = document.createElement('span');
+          cell.appendChild(badge);
+        }
+        badge.className = 'action-feedback' + (state ? ' ' + state : '');
+        badge.textContent = msg;
+        clearTimeout(badge._timer);
+        badge._timer = state ? setTimeout(() => { if (badge.parentNode) badge.remove(); }, 8000) : null;
+      }
+
+      let reloadWatchUntil = 0;
+      function onAlertMessage(msg) {
+        // called by showAlert(): a background reload reports its result as an alert
+        if (Date.now() < reloadWatchUntil && /blocklist|blocked domains|load failed/i.test(msg) && !/custom/i.test(msg)) {
+          setActionFeedback('zLoad', msg, feedbackState('zLoad', msg));
+        }
+      }
+
+      function formatCounts() {
+        const a = Number(statusData.allowCnt) || 0;
+        const b = Number(statusData.blockCnt) || 0;
+        const ac = $('#allowCnt'), bc = $('#blockCnt'), pc = $('#blockPct');
+        if (ac) ac.textContent = a.toLocaleString();
+        if (bc) bc.textContent = b.toLocaleString();
+        if (pc) pc.textContent = (a + b) ? (b * 100 / (a + b)).toFixed(1) + '% of queries blocked' : '';
+      }
+
+      function showUptime(value) {
+        // up_time arrives as "d-hh:mm:ss"
+        const el = $('#upTime');
+        const m = String(value).match(/^(\d+)-(\d+):(\d+):(\d+)$/);
+        if (!el || !m) return;
+        const [d, h, min, s] = m.slice(1).map(Number);
+        el.textContent = 'Uptime ' + (d ? d + ' d ' + h + ' h ' + min + ' m' : h ? h + ' h ' + min + ' m' : min ? min + ' m' : s + ' s');
+      }
+
+      /*********** OTA Upload tab ***********/
+  
+      function showTab(name, btn) {
+        document.querySelectorAll('.tabcontent').forEach(t => t.style.display = 'none');
+        document.querySelectorAll('.tablinks').forEach(b => b.classList.remove('active'));
+        document.getElementById(name).style.display = 'block';
+        if (btn) btn.classList.add('active');
+      }
+      
+      document.getElementById('otaBtn').addEventListener('click', async (e) => {
+        // either server returns a web page (USE_EMBEDDED = false) or the built in tab is used
+        const btn = e.currentTarget;
+        try {
+          const res = await fetch('/web?OTA.htm', { cache: 'no-store' });
+          const type = res.headers.get('Content-Type') || '';
+          if (res.ok && type.includes('text/html')) {
+            window.location.href = '/web?OTA.htm'; // server has the page
+            return;
+          }
+        } catch (err) { /* network error: fall through */ }
+        showTab('OTAUpload', btn);  // fallback: built-in tab
+      });
+
+      function setOtaStatus(text, cls = '') {
+        const el = $('#otaStatus');
+        el.textContent = text;
+        el.className = cls;
+      }
+
+      function otaDone(text, cls) {
+        setOtaStatus(text, cls);
+        $('#otaProgress').value = 0;
+        $('#otaFile').value = ''; // the same file can be chosen again
+      }
+
+      async function otaUploadFile(file) {
+        // ask the device to prepare, then send the file
+        if (!file) return;
+        if (/\.(html?|js|css)$/i.test(file.name)) {
+          otaDone('Web pages are built into the firmware - upload the firmware .bin instead', 'err');
+          return;
+        }
+        setOtaStatus('Starting upload: ' + file.name + '...');
+        $('#otaBytes').textContent = '';
+        let response;
+        try {
+          response = await fetch('/control?startOTA=' + encodeURIComponent(file.name));
+        } catch (e) {
+          otaDone('Device not reachable', 'err');
+          return;
+        }
+        if (!response.ok) {
+          otaDone('Refused: ' + ((await response.text()).trim() || response.status + ' ' + response.statusText), 'err');
+          return;
+        }
+        const xhr = new XMLHttpRequest();
+        xhr.upload.addEventListener('progress', ev => {
+          const pct = Math.round(ev.loaded * 100 / ev.total);
+          $('#otaBytes').textContent = 'Uploaded ' + ev.loaded.toLocaleString() + ' of ' + ev.total.toLocaleString() + ' bytes';
+          $('#otaProgress').value = pct;
+          setOtaStatus(ev.loaded == ev.total ? 'Uploaded, waiting for the result...' : pct + '% transferred');
+        });
+        xhr.addEventListener('load', () => {
+          const text = xhr.responseText || 'Done';
+          otaDone(text, /fail/i.test(text) || xhr.status >= 400 ? 'err' : 'ok');
+          if (/restarting/i.test(text)) reloadWhenBack(text);
+        });
+        xhr.addEventListener('error', () => otaDone('Upload failed', 'err'));
+        xhr.addEventListener('abort', () => otaDone('Upload aborted', 'err'));
+        xhr.open('POST', '/upload');
+        xhr.setRequestHeader('X-AdBlocker', '1'); // fetch() adds it via common.js, XHR does not
+        xhr.send(file);
+      }
+
+      async function reloadWhenBack(text) {
+        // after a firmware upload the device restarts: reload once it runs again, so the page
+        // matches the new firmware (an uptime shorter than the wait = the new start, not the old one)
+        const cls = /fail/i.test(text) ? 'err' : 'ok';
+        setOtaStatus(text + ' This page reloads when the device is back.', cls);
+        const upSecs = v => {
+          const m = String(v).match(/^(\d+)-(\d+):(\d+):(\d+)$/);
+          return m ? ((Number(m[1]) * 24 + Number(m[2])) * 60 + Number(m[3])) * 60 + Number(m[4]) : Infinity;
+        };
+        const started = Date.now();
+        while (Date.now() - started < 120000) {
+          await sleep(3000);
+          try {
+            const r = await fetch('/status?q', {cache: 'no-store'});
+            if (r.ok && upSecs((await r.json()).up_time) * 1000 < Date.now() - started) {
+              location.reload();
+              return;
+            }
+          } catch (e) {}
+        }
+        setOtaStatus('The device is not back after 2 minutes. Check it, then reload this page.', 'err');
+      }
+
+      function showBlStatus(value) {
+        // colour the status line by its first word
+        const el = $('#blStatus');
+        if (!el) return;
+        const m = String(value).match(/[A-Za-z]+/);
+        const w = m ? m[0].toUpperCase() : '';
+        el.className = 'displayonly bl-status' + (w == 'BLOCKING' ? ' bl-on' : w == 'PAUSED' ? ' bl-paused' : w == 'OFF' ? ' bl-off' : '');
+      }
+
+      function formatResourceBytes(value) {
+        const bytes = Number(value);
+        if (!Number.isFinite(bytes) || bytes < 0) return 'Unavailable';
+        const units = ['B', 'KB', 'MB', 'GB'];
+        let size = bytes, unit = 0;
+        while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit++; }
+        return (unit ? size.toFixed(1) : Math.round(size)) + ' ' + units[unit];
+      }
+
+      function updateResourceBar(trackId, barId, percentage) {
+        const track = document.getElementById(trackId);
+        const bar = document.getElementById(barId);
+        if (!track || !bar) return;
+        const percent = Number(percentage);
+        if (!Number.isFinite(percent) || percent < 0) {
+          bar.style.width = '0%';
+          track.removeAttribute('aria-valuenow');
+          track.setAttribute('aria-valuetext', 'Unavailable');
+          return;
+        }
+        const value = Math.max(0, Math.min(100, percent));
+        bar.style.width = value + '%';
+        track.setAttribute('aria-valuenow', String(Math.round(value)));
+        track.setAttribute('aria-valuetext', Math.round(value) + '% used');
+      }
+
+      function setMemoryMetric(totalValue, freeValue, detailId, trackId, barId) {
+        const total = Number(totalValue), free = Number(freeValue);
+        const detail = document.getElementById(detailId);
+        if (!detail) return;
+        if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(free) || free < 0) {
+          detail.textContent = 'Unavailable';
+          updateResourceBar(trackId, barId, -1);
+          return;
+        }
+        const used = Math.max(0, total - Math.min(free, total));
+        detail.textContent = formatResourceBytes(used) + ' used · ' + formatResourceBytes(free) + ' free';
+        updateResourceBar(trackId, barId, used * 100 / total);
+      }
+
+      function updateResourceMetrics(data) {
+        setMemoryMetric(data.heap_total_bytes, data.heap_free_bytes, 'heapDetail', 'heapTrack', 'heapBar');
+        setMemoryMetric(data.psram_total_bytes, data.psram_free_bytes, 'psramDetail', 'psramTrack', 'psramBar');
+
+        const cpu = Number(data.cpu_usage_pct);
+        const cpuValue = document.getElementById('cpuValue');
+        if (cpuValue) cpuValue.textContent = Number.isFinite(cpu) ? (cpu >= 0 ? Math.round(cpu) + '%' : 'Sampling…') : 'Unavailable';
+        updateResourceBar('cpuTrack', 'cpuBar', cpu);
+
+        const storageTotal = Number(data.storage_total_bytes);
+        const storageUsed = Number(data.storage_used_bytes);
+        const storagePercent = document.getElementById('storagePercent');
+        const storageDetail = document.getElementById('storageDetail');
+        if (!Number.isFinite(storageTotal) || storageTotal <= 0 || !Number.isFinite(storageUsed) || storageUsed < 0) {
+          if (storagePercent) storagePercent.textContent = 'Unavailable';
+          if (storageDetail) storageDetail.textContent = 'Filesystem not mounted';
+          updateResourceBar('storageTrack', 'storageBar', -1);
+        } else {
+          const used = Math.min(storageUsed, storageTotal);
+          const percent = used * 100 / storageTotal;
+          if (storagePercent) storagePercent.textContent = Math.round(percent) + '%';
+          if (storageDetail) storageDetail.textContent = formatResourceBytes(used) + ' / ' + formatResourceBytes(storageTotal);
+          updateResourceBar('storageTrack', 'storageBar', percent);
+        }
+      }
+
+      let resourceRefreshRunning = false;
+      async function refreshResourceMetrics() {
+        if (document.hidden || resourceRefreshRunning) return;
+        resourceRefreshRunning = true;
+        try {
+          const response = await fetch('/status?q', {cache: 'no-store'});
+          if (response.status === 401) {
+            location.replace('/');
+            return;
+          }
+          if (!response.ok) throw new Error('Resource status unavailable');
+          updateResourceMetrics(await response.json());
+        } catch (error) {
+          updateResourceMetrics({});
+        } finally {
+          resourceRefreshRunning = false;
+        }
+      }
+
+      function processStatus(dest, key, value, fromUser = true) {
+        // process change to status value
+        if (dest != ID) return;
+        if (key == "wifi") getConfig("0");
+        else if (key == "settings") getConfig("01");
+        else if (key == "ethernet") getConfig("0123");
+        else if (key == "hostName") { if (fromUser) sendControl(key, value); }
+        else if (key == "clearLog") clearLog();
+        else if (key == "refreshLog") getLog();
+        else if (key == "showsys" || key == "dbgVerbose") {
+          if (fromUser) {
+            sendControl(key, value);
+            setTimeout(() => getLog(), 400);
+          }
+        }
+        else if (key == "reset") {
+          if (fromUser && confirm('Reboot the device now?\n\nDNS stops for about 10 seconds while it restarts. Current settings are saved first.')) saveChanges();
+        }
+        else if (key == "deldata") {
+          if (fromUser && confirm('FACTORY RESET of /data\n\nDeletes ALL settings (including a static IP address), your custom domain list, the saved blocklist and the web files. The device then restarts and downloads the web files again.\n\nContinue?')) sendControl(key, value);
+        }
+        else if (key == "clear") {
+          if (fromUser && confirm('Clear NVS?\n\nDeletes the stored Wi-Fi, hotspot and web page passwords. The device keeps using them until it restarts, and a Save or Reboot from this page writes them back.\n\nContinue?')) sendControl(key, value);
+        }
+        else if (key == "refreshVal") refreshInterval = value * 1000;
+        else if (key == "clockUTC") { appClock = value; checkTime(value); }
+        else if (key == "refreshClients") { if (fromUser) loadClients(true); return; }
+        else if (key == "blStatus") showBlStatus(value);
+        else if (key == "loadProg") {
+          // Stop is only useful while a download runs ("45.0%" or "1/2 45.0%")
+          const btn = $('#xStop');
+          if (btn) btn.disabled = !/%$/.test(String(value).trim());
+        }
+        else if (key == "allowCnt" || key == "blockCnt") formatCounts();
+        else if (key == "upTime") showUptime(value);
+        else if (key == "verbose") {
+          // device-wide state, so every open browser shows the switch as it really is
+          const sw = $('#dbgVerbose');
+          if (sw) sw.checked = value == '1';
+        }
+        else if (key == "otaFile") {
+          if (fromUser) otaUploadFile($('#otaFile').files[0]);
+        }
+        else if (key == "fileURLn") return;
+        else if (/^pause\d+$/.test(key)) {
+          // timed pause buttons -> /control?pauseMin=N
+          if (fromUser) sendPause(key.substring(5), key);
+        }
+        else if (key == "zzCustom") {
+          if (fromUser && confirm('Clear your custom domain list?\n\nDomains you blocked or unblocked yourself stay in effect until the next blocklist reload, then they are gone.')) sendAction(key, value, 'Clearing...');
+        }
+        else if (key == "xStop") {
+          if (fromUser) sendAction(key, value, 'Stopping...');
+        }
+        else if (key == "zLoad" || key == "uLoad" || key == "vLoad" || key == "wLoad") {
+          if (fromUser) getLoadURL(key);
+        }
+        // remaining changes are passed thru to app
+        else if (fromUser) sendControl(key, value);
+      }
+
+      async function sendPause(minutes, key) {
+        setActionFeedback(key, minutes == '0' ? 'Resuming...' : 'Pausing...');
+        try {
+          const response = await fetch('/control?pauseMin=' + encodeURIComponent(minutes));
+          const reply = response.ok ? (await response.text()).trim() : '';
+          if (reply) {
+            showAlert(reply);
+            setActionFeedback(key, reply, feedbackState(key, reply));
+          } else setActionFeedback(key, 'Request failed (' + response.status + ')', 'err');
+        } catch (err) {
+          setActionFeedback(key, 'Connection error', 'err');
+        }
+        getConfig('012');
+      }
+
+      async function sendAction(key, value, pendingMsg) {
+        setActionFeedback(key, pendingMsg);
+        if (key == 'zLoad') reloadWatchUntil = Date.now() + 120000;
+        try {
+          const encodedValue = encodeURIComponent(value).replace(/#/g, '%23');
+          const response = await fetch(encodeURI('/control?' + key + '=') + encodedValue);
+          if (response.ok) {
+            const reply = (await response.text()).trim();
+            if (reply) {
+              showAlert(reply);
+              setActionFeedback(key, badgeText(key, reply), feedbackState(key, reply));
+            } else setActionFeedback(key, 'Done', 'ok');
+          } else {
+            setActionFeedback(key, 'Request failed (' + response.status + ')', 'err');
+          }
+        } catch (err) {
+          setActionFeedback(key, 'Connection error', 'err');
+        }
+        setTimeout(() => { getConfig('012'); loadRecent(true); }, 600);
+      }
+
+      function normaliseDomain(v) {
+        // accept pasted URLs: keep only the host name
+        return String(v).trim().toLowerCase()
+          .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')  // scheme
+          .replace(/^[^@\/]*@/, '')                 // user info
+          .replace(/[\/?#].*$/, '')                 // path, query, fragment
+          .replace(/:\d+$/, '')                     // port
+          .replace(/\.+$/, '');                     // trailing dot
+      }
+
+      function getLoadURL(key) {
+        if (key === 'zLoad') {
+          const field = $('#fileURLc');
+          const inputVal = field.value.trim();
+          if (/^http:\/\//i.test(inputVal)) {
+            setActionFeedback(key, 'Blocklist URLs must start with https://', 'err');
+            return;
+          }
+          if (!/^https:\/\/[^/\s]+/i.test(inputVal)) {
+            setActionFeedback(key, 'Enter a full HTTPS blocklist URL', 'warn');
+            return;
+          }
+          sendAction(key, inputVal, 'Reloading...');
+          return;
+        }
+
+        const field = $('#fileURLn');
+        const inputVal = field.value.trim();
+        const domain = normaliseDomain(inputVal);
+        if (!domain) {
+          setActionFeedback(key, 'Enter a domain name first', 'warn');
+          return;
+        }
+        if (domain !== inputVal) field.value = domain;
+        sendAction(key, domain, key == 'uLoad' ? 'Blocking...' : key == 'vLoad' ? 'Unblocking...' : 'Checking...');
+      }
+
+      let recentTick = 0;
+      async function loadRecent(force = false) {
+        // recently blocked names, only while the main tab is on screen (every 2nd poll, ~10 s)
+        const main = $('#AdBlocker');
+        if (document.hidden || !main || main.style.display == 'none') return;
+        if (!force && (recentTick++ % 2)) return;
+        try {
+          const response = await fetch('/control?recent=1');
+          if (response.ok) renderRecent(await response.text());
+        } catch (err) {}
+      }
+
+      function renderRecent(text) {
+        // lines "HH:MM:SS domain", newest first; names come from DNS clients so only textContent is used
+        const list = $('#recentList');
+        if (!list) return;
+        const lines = String(text).split('\n').map(l => l.trim()).filter(Boolean).slice(0, 10);
+        list.replaceChildren();
+        if (!lines.length) {
+          const li = document.createElement('li');
+          li.className = 'empty';
+          li.textContent = 'Nothing blocked yet';
+          list.appendChild(li);
+          return;
+        }
+        lines.forEach(line => {
+          const m = line.match(/^(\d{1,2}:\d{2}:\d{2}\s[AP]M)\s+(.+)$/i);
+          const li = document.createElement('li');
+          li.tabIndex = 0;
+          li.title = 'Put this name in the domain field';
+          const t = document.createElement('span');
+          t.className = 'rtime';
+          t.textContent = m ? m[1] : '';
+          const d = document.createElement('span');
+          d.textContent = m ? m[2] : line;
+          li.append(t, d);
+          const pick = () => {
+            const field = $('#fileURLn');
+            field.value = d.textContent;
+            field.scrollIntoView({behavior: 'smooth', block: 'center'});
+          };
+          li.addEventListener('click', pick);
+          li.addEventListener('keydown', ev => { if (ev.key == 'Enter') pick(); });
+          list.appendChild(li);
+        });
+      }
+
+      let clientRequest = 0;
+      async function loadClients(force = false) {
+        const main = $('#AdBlocker');
+        if (document.hidden || !main || main.style.display == 'none') return;
+        const request = ++clientRequest;
+        const button = $('#refreshClients');
+        if (force && button) button.disabled = true;
+        try {
+          const response = await fetch('/control?clients=1', {cache: 'no-store'});
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          const data = await response.json();
+          if (!data || !Array.isArray(data.clients)) throw new Error('Invalid client status response');
+          if (request === clientRequest) renderClients(data.clients);
+        } catch (err) {
+          console.warn('Unable to load DNS clients:', err);
+          if (request === clientRequest) {
+            $('#clientCount').textContent = 'Unavailable';
+            const list = $('#clientList');
+            list.replaceChildren();
+            const empty = document.createElement('div');
+            empty.className = 'client-empty';
+            empty.textContent = 'Could not load DNS client status. Try refreshing.';
+            list.appendChild(empty);
+          }
+        } finally {
+          if (request === clientRequest && button) button.disabled = false;
+        }
+      }
+
+      function renderClients(clients) {
+        const list = $('#clientList');
+        const count = $('#clientCount');
+        list.replaceChildren();
+        count.textContent = clients.length + (clients.length === 1 ? ' device active' : ' devices active');
+        if (!clients.length) {
+          const empty = document.createElement('div');
+          empty.className = 'client-empty';
+          empty.textContent = 'No DNS clients seen in the last 5 minutes.';
+          list.appendChild(empty);
+          return;
+        }
+        clients.forEach(client => {
+          const card = document.createElement('article');
+          card.className = 'client-card';
+          const ip = document.createElement('code');
+          ip.className = 'client-ip';
+          ip.textContent = String(client.ip || 'Unknown IP');
+          const name = document.createElement('div');
+          name.className = 'client-label';
+          name.textContent = 'DNS client';
+          const metrics = document.createElement('div');
+          metrics.className = 'client-metrics';
+          const queryCell = document.createElement('div');
+          const queryValue = document.createElement('span');
+          queryValue.className = 'client-metric-value';
+          queryValue.textContent = (Number(client.queries) || 0).toLocaleString();
+          const queryLabel = document.createElement('span');
+          queryLabel.className = 'client-metric-label';
+          queryLabel.textContent = 'Queries';
+          queryCell.append(queryValue, queryLabel);
+          const blockedCell = document.createElement('div');
+          const blockedValue = document.createElement('span');
+          blockedValue.className = 'client-metric-value';
+          blockedValue.textContent = (Number(client.blocked) || 0).toLocaleString();
+          const blockedLabel = document.createElement('span');
+          blockedLabel.className = 'client-metric-label';
+          blockedLabel.textContent = 'Blocked';
+          blockedCell.append(blockedValue, blockedLabel);
+          const seenCell = document.createElement('div');
+          const seenValue = document.createElement('span');
+          seenValue.className = 'client-metric-value';
+          const age = Math.max(0, Number(client.seenSeconds) || 0);
+          seenValue.textContent = age < 60 ? 'Just now' : Math.floor(age / 60) + ' min ago';
+          const seenLabel = document.createElement('span');
+          seenLabel.className = 'client-metric-label';
+          seenLabel.textContent = 'Last seen';
+          seenCell.append(seenValue, seenLabel);
+          metrics.append(queryCell, blockedCell, seenCell);
+          card.append(ip, name, metrics);
+          list.appendChild(card);
+        });
+      }
+
+      function closedTab(isClosed) {}
+
+      function configStatus(refresh) {
+        // periodic refresh of the main tab values, skipped while the page is hidden
+        if (refresh && !document.hidden) {
+          getConfig('012');
+          loadRecent();
+          loadClients();
+        }
+      }
+
+      /**************************************************/
+
+      // common script config
+      const doCustomInit = false;
+      const doInitWebSocket = false; // AdBlocker UI controls, stats, and logs use plain HTTP (/control, /status)
+      const doLoadStatus = false;
+      const doRefreshTimer = true;
+      const doCustomSync = false;
+      const doHeartbeat = false;
+      const doInitSSE = true; // live log + background alerts; client reconnects if the socket is evicted
+
+      const scriptElement = document.createElement('script');
+      scriptElement.src = (window.location.protocol === "file:") ? '../../CommonMaster/common.js' : '/web?common.js';
+      document.body.appendChild(scriptElement);
+
+      window.addEventListener('load', function() {
+        isBuilt = true; // AdBlocker tab markup is static in HTML; only update values in-place
+        // show which device this is (Ethernet blocker vs Wi-Fi test board)
+        document.title = location.hostname + ' · DNS Guard';
+        $('#devHost').textContent = location.hostname;
+        $('#fileURLn').addEventListener('keydown', ev => {
+          if (ev.key != 'Enter') return;
+          ev.preventDefault();
+          if (/^https?:\/\/[^\/]+\/./i.test(ev.target.value.trim())) setActionFeedback('zLoad', 'Paste the URL into Current blocklist URL, then press Reload lists', 'warn');
+          else getLoadURL('wLoad');
+        });
+        $('#fileURLc').addEventListener('keydown', ev => {
+          if (ev.key != 'Enter') return;
+          ev.preventDefault();
+          getLoadURL('zLoad');
+        });
+        // drag and drop onto the OTA upload box
+        const drop = $('#otaDrop');
+        ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('drag'); }));
+        ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+        drop.addEventListener('drop', e => { if (e.dataTransfer.files.length) otaUploadFile(e.dataTransfer.files[0]); });
+        // open a tab named in a link (e.g. /#ShowLog from the setup-mode OTA page) once listeners
+        // are set, and keep the address bar clean (http://<device>/)
+        const startTab = location.hash.slice(1);
+        if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+        const openStartTab = () => {
+          const b = startTab ? document.querySelector('.tablinks[name="' + CSS.escape(startTab) + '"]') : null;
+          if (b) b.click();
+        };
+        Promise.resolve(initialise()).finally(openStartTab);
+        getConfig('012');
+        loadRecent(true);
+        loadClients(true);
+        refreshResourceMetrics();
+        setInterval(refreshResourceMetrics, 5000);
+      });
+
+    </script>
+  </body>
+</html>
